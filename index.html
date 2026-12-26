@@ -4,8 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google-site-verification" content="rY4Wysfz5THPShbBnWS2dvm4ZPS3cAohKRe2UtlMLpM" />
-<title>PluginSpector — test a plugin before you let it in</title>
-<meta name="description" content="Open-source security scanner for AI agent plugins: Bob, Claude Code, Codex, GitHub Copilot CLI and Gemini CLI. It reads every part of a plugin and never runs it.">
+<title>PluginSpector: security scanner for AI agent plugins, skills and MCP servers</title>
+<meta name="description" content="Free, open-source security scanner for Claude Code, Codex, Copilot CLI, Gemini CLI and Bob plugins, agent skills and MCP servers. Know what a plugin will do before you install it.">
+<link rel="canonical" href="https://pluginspector.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PluginSpector">
+<meta property="og:title" content="PluginSpector: security scanner for AI agent plugins, skills and MCP servers">
+<meta property="og:description" content="Free, open-source security scanner for Claude Code, Codex, Copilot CLI, Gemini CLI and Bob plugins, agent skills and MCP servers. Know what a plugin will do before you install it.">
+<meta property="og:url" content="https://pluginspector.github.io/">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "PluginSpector", "alternateName": "Plugin Spector", "description": "Free, open-source security scanner for Claude Code, Codex, Copilot CLI, Gemini CLI and Bob plugins, agent skills and MCP servers. Know what a plugin will do before you install it.", "url": "https://pluginspector.github.io/", "applicationCategory": "SecurityApplication", "operatingSystem": "Linux, macOS, Windows", "license": "https://www.apache.org/licenses/LICENSE-2.0", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": ["https://github.com/pluginspector/pluginspector", "https://pypi.org/project/pluginspector/", "https://www.npmjs.com/package/pluginspector"]}</script>
 <meta name="color-scheme" content="light">
 <link rel="preload" href="fonts/fell-regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -124,14 +132,15 @@ footer p { margin: 0; max-width: 40rem; }
     <nav aria-label="Main">
       <a href="#assay">How it works</a>
       <a href="#checks">What it checks</a>
-      <a href="https://github.com/pluginspector">GitHub</a>
+      <a href="pluginspector/">Docs</a>
+      <a href="https://github.com/pluginspector/pluginspector">GitHub</a>
     </nav>
   </div>
   <div class="hero-copy" id="main">
-    <h1><span class="line">Test a plugin</span><span class="line">before you</span><span class="line">let it in.</span></h1>
-    <p class="lede">PluginSpector reads every part of an AI agent plugin, works out what your client would actually run, and marks it safe, caution or do not install. It never runs the plugin.</p>
-    <p class="cmd"><code id="cmd">uvx pluginspector scan ./my-plugin --platform claude</code><button class="copy" type="button" data-copy="cmd">Copy</button></p>
-    <p class="note">Pre-release, in active development. For Bob, Claude Code, Codex, GitHub Copilot CLI and Gemini CLI.</p>
+    <h1><span class="line">Test a plugin </span><span class="line">before you </span><span class="line">let it in.</span></h1>
+    <p class="lede">PluginSpector is a free security scanner for AI agent plugins, skills and MCP servers. It reads every part, works out what your client would actually run, and marks it safe, caution or do not install. It never runs the plugin.</p>
+    <p class="cmd"><code id="cmd">uvx pluginspector ./my-plugin --platform claude</code><button class="copy" type="button" data-copy="cmd">Copy</button></p>
+    <p class="note">Open source. For Bob, Claude Code, Codex, GitHub Copilot CLI and Gemini CLI.</p>
   </div>
   <div class="rosette" aria-hidden="true"><svg viewBox="0 0 1000 1000"><g class="spin" id="rosette"></g></svg></div>
   <a class="cue" href="#assay">Watch an inspection<span></span></a>
@@ -190,7 +199,7 @@ footer p { margin: 0; max-width: 40rem; }
     <div><dt>Skills, commands, agents and rules</dt><dd>Hidden instructions, invisible Unicode, text that tells the agent to skip confirmation or to fire on every task.</dd></div>
     <div><dt>Manifests and marketplaces</dt><dd>Look-alike names, false claims to be a vendor, paths that leave the plugin, sources that can change under you.</dd></div>
     <div><dt>Each client you name</dt><dd>A plugin can be quiet in one client and run code in another. PluginSpector judges it the way the client you choose would load it.</dd></div>
-    <div><dt>Updates</dt><dd>What a new version adds compared with the one you already approved: a new hook, a new host, a changed server. Planned.</dd></div>
+    <div><dt>Updates</dt><dd>What a new version adds compared with the one you already approved: a new hook, a new host, a changed server.</dd></div>
   </dl>
 </section>
 
@@ -215,8 +224,8 @@ footer p { margin: 0; max-width: 40rem; }
 </section>
 
 <footer>
-  <p>PluginSpector is an independent community project. It is not affiliated with or endorsed by Anthropic, OpenAI, GitHub, Google or IBM.</p>
-  <p><a href="https://github.com/pluginspector">github.com/pluginspector</a> &nbsp; Apache-2.0<br>Set in IM Fell English and Atkinson Hyperlegible (<a href="fonts/OFL-NOTICE.txt">SIL Open Font License</a>).</p>
+  <p><a href="pluginspector/getting-started/">Getting started</a> &nbsp; <a href="pluginspector/rules/">All checks</a> &nbsp; <a href="pluginspector/ci/">Check pull requests</a> &nbsp; <a href="https://github.com/pluginspector/skills">Agent skill</a> &nbsp; <a href="https://pypi.org/project/pluginspector/">PyPI</a> &nbsp; <a href="https://www.npmjs.com/package/pluginspector">npm</a></p>
+  <p><a href="https://github.com/pluginspector/pluginspector">github.com/pluginspector/pluginspector</a> &nbsp; Apache-2.0<br>Set in IM Fell English and Atkinson Hyperlegible (<a href="fonts/OFL-NOTICE.txt">SIL Open Font License</a>).</p>
 </footer>
 
 <script>
