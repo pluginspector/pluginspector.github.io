@@ -61,8 +61,8 @@ h1 .line { display: block; }
 .copy:hover { text-decoration: underline; }
 .note { font-size: .95rem; color: var(--ink-soft); margin: 1rem 0 0; }
 .rosette { position: absolute; z-index: 1; right: -16vmin; top: 50%; width: min(118vmin, 980px); aspect-ratio: 1; transform: translateY(-46%); pointer-events: none; }
-.rosette svg { width: 100%; height: 100%; display: block; }
-.rosette .spin { transform-origin: 500px 500px; animation: spin 360s linear infinite; }
+.rosette canvas { width: 100%; height: 100%; display: block; }
+.rosette .spin { animation: spin 360s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .cue { position: absolute; left: 50%; bottom: 1.6rem; z-index: 2; transform: translateX(-50%); font-family: "Fell", serif; font-style: italic; color: var(--ink-soft); text-decoration: none; font-size: 1.05rem; }
 .cue span { display: block; width: 1px; height: 2.4rem; margin: .5rem auto 0; background: currentColor; transform-origin: top; animation: drop 2.6s ease-in-out infinite; }
@@ -142,7 +142,7 @@ footer p { margin: 0; max-width: 40rem; }
     <p class="cmd"><code id="cmd">uvx pluginspector ./my-plugin --platform claude</code><button class="copy" type="button" data-copy="cmd">Copy</button></p>
     <p class="note">Open source. For Bob, Claude Code, Codex, GitHub Copilot CLI and Gemini CLI.</p>
   </div>
-  <div class="rosette" aria-hidden="true"><svg viewBox="0 0 1000 1000"><g class="spin" id="rosette"></g></svg></div>
+  <div class="rosette" aria-hidden="true"><canvas class="spin" id="rosette"></canvas></div>
   <a class="cue" href="#assay">Watch an inspection<span></span></a>
 </header>
 
@@ -254,33 +254,133 @@ footer p { margin: 0; max-width: 40rem; }
   }));
 
   /* ---------- guilloché rosette ---------- */
-  const ros = document.getElementById("rosette");
-  const ring = (layers, base, a, k, b, m, opacity, width, color) => {
-    const out = [];
+  // Drawn on a canvas so that its lines can bend around the mouse. Units: 1000 across.
+  const ros = document.getElementById("rosette"), g = ros.getContext("2d");
+  const still = reduce || params.has("still");
+  const TAU = Math.PI * 2, STEPS = 720;
+  const lines = [];
+  const ring = (layers, base, a, k, b, m, alpha, width, color) => {
     for (let j = 0; j < layers; j++) {
-      const ph = (j / layers) * Math.PI * 2 / k;
-      let d = "";
-      for (let i = 0; i <= 1440; i++) {
-        const t = (i / 1440) * Math.PI * 2;
+      const ph = (j / layers) * TAU / k, xy = new Float32Array((STEPS + 1) * 2);
+      for (let i = 0; i <= STEPS; i++) {
+        const t = (i / STEPS) * TAU;
         const r = base + a * Math.sin(k * t + ph * k) + b * Math.sin(m * t - ph * m * .5);
-        d += (i ? "L" : "M") + (500 + r * Math.cos(t)).toFixed(1) + " " + (500 + r * Math.sin(t)).toFixed(1);
+        xy[i * 2] = r * Math.cos(t); xy[i * 2 + 1] = r * Math.sin(t);
       }
-      out.push(el("path", { d: d + "Z", fill: "none", stroke: color, "stroke-width": width, opacity }, ros));
+      lines.push({ xy, alpha, width, color });
     }
-    return out;
   };
-  const paths = [
-    ...ring(28, 380, 46, 18, 14, 54, .5, .7, C.steel),
-    ...ring(22, 250, 38, 12, 10, 36, .55, .7, C.ink),
-    ...ring(16, 140, 30, 9, 6, 27, .5, .6, C.steel),
-  ];
-  el("circle", { cx: 500, cy: 500, r: 455, fill: "none", stroke: C.ink, "stroke-width": .8, opacity: .5 }, ros);
-  el("circle", { cx: 500, cy: 500, r: 462, fill: "none", stroke: C.ink, "stroke-width": .4, opacity: .5 }, ros);
-  if (!reduce && !params.has("still")) {
-    paths.forEach((p, i) => {
-      const len = p.getTotalLength();
-      p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
-      p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 3200, delay: 120 + i * 38, easing: "cubic-bezier(.45,.05,.2,1)", fill: "forwards" });
+  ring(28, 380, 46, 18, 14, 54, .5, .7, C.steel);
+  ring(22, 250, 38, 12, 10, 36, .55, .7, C.ink);
+  ring(16, 140, 30, 9, 6, 27, .5, .6, C.steel);
+
+  const mouse = { x: 0, y: 0, tx: 0, ty: 0, on: 0, want: 0, swirl: 0 };
+  let waves = [], size = 0, born = still ? -1e9 : performance.now(), last = 0, busy = false;
+  const REACH = 215, WAVE_MS = 1500;
+
+  const draw = now => {
+    const { x: mx, y: my, on } = mouse, bend = on > .002, R2 = REACH * REACH;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, size, size);
+    g.setTransform(size / 1000, 0, 0, size / 1000, size / 2, size / 2);
+    g.lineJoin = "round";
+    const live = waves.map(w => { const q = (now - w.t) / WAVE_MS; return { x: w.x, y: w.y, r: 640 * (1 - (1 - q) ** 2), a: 44 * (1 - q) ** 1.5 }; });
+    lines.forEach((l, n) => {
+      const shown = ease(clamp((now - born - 120 - n * 38) / 3200));
+      if (!shown) return;
+      const xy = l.xy, end = Math.round(shown * STEPS);
+      g.beginPath();
+      for (let i = 0; i <= end; i++) {
+        let x = xy[i * 2], y = xy[i * 2 + 1];
+        if (bend) {
+          const dx = x - mx, dy = y - my, d2 = dx * dx + dy * dy;
+          if (d2 < R2 * 5) {
+            // Lines are pushed out from under the mouse and wound around it.
+            const f = Math.exp(-d2 / R2 * 1.6) * on, turn = f * mouse.swirl, grow = 1 + .75 * f;
+            const c = Math.cos(turn) * grow, s = Math.sin(turn) * grow;
+            x = mx + dx * c - dy * s; y = my + dx * s + dy * c;
+          }
+        }
+        for (const w of live) {
+          const dx = x - w.x, dy = y - w.y, d = Math.hypot(dx, dy) || 1, z = (d - w.r) / 46;
+          if (z > -3 && z < 3) { const k = w.a * Math.exp(-z * z) / d; x += dx * k; y += dy * k; }
+        }
+        // The outer circle holds the lines in: they are squeezed against it, never past it.
+        const far = Math.hypot(x, y);
+        if (far > 441) { const k = (441 + 14 * (1 - Math.exp((441 - far) / 14))) / far; x *= k; y *= k; }
+        if (i) g.lineTo(x, y); else g.moveTo(x, y);
+      }
+      g.globalAlpha = l.alpha; g.lineWidth = l.width; g.strokeStyle = l.color;
+      g.stroke();
+    });
+    g.strokeStyle = C.ink; g.globalAlpha = .5;
+    for (const [r, w] of [[455, .8], [462, .4]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); }
+    if (bend) {
+      // Color only what is already drawn: the lines near the mouse.
+      const glow = g.createRadialGradient(mx, my, 0, mx, my, REACH * 1.5);
+      glow.addColorStop(0, "#C98200"); glow.addColorStop(.3, "#C98200"); glow.addColorStop(.6, "#0F8A5C"); glow.addColorStop(1, "rgba(15,138,92,0)");
+      // Laying the drawing over itself makes the thin lines there darker, in soft steps.
+      const px = v => (v + 500) * size / 1000;
+      for (const reach of [1.3, 1.05, .8]) {
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+        g.beginPath(); g.arc(px(mx), px(my), REACH * reach * size / 1000, 0, TAU); g.clip();
+        g.globalAlpha = .55 * on; g.drawImage(ros, 0, 0); g.restore();
+      }
+      g.globalCompositeOperation = "source-atop"; g.globalAlpha = on; g.fillStyle = glow;
+      g.fillRect(-500, -500, 1000, 1000);
+      g.globalCompositeOperation = "source-over";
+    }
+    g.globalAlpha = 1;
+  };
+
+  const tick = now => {
+    const dt = Math.min(50, now - last || 16) / 16.7; last = now;
+    const near = 1 - .8 ** dt, slow = 1 - .93 ** dt;
+    mouse.x += (mouse.tx - mouse.x) * near; mouse.y += (mouse.ty - mouse.y) * near;
+    mouse.on += (mouse.want - mouse.on) * slow * 1.4;
+    mouse.swirl += (1.15 + .35 * Math.sin(now / 900) - mouse.swirl) * slow;
+    waves = waves.filter(w => now - w.t < WAVE_MS);
+    draw(now);
+    // It rests, and costs nothing, once the mouse has left and the lines are back in place.
+    busy = mouse.want || mouse.on > .002 || waves.length || now - born < 120 + lines.length * 38 + 3200;
+    if (busy) requestAnimationFrame(tick);
+  };
+  const wake = () => { if (!busy) { busy = true; last = 0; requestAnimationFrame(tick); } };
+  const fit = () => {
+    const px = Math.round(ros.offsetWidth * Math.min(2, devicePixelRatio || 1));
+    if (px && px !== size) { size = ros.width = ros.height = px; draw(performance.now()); }
+  };
+  fit();
+  addEventListener("resize", fit);
+
+  if (!still) {
+    wake();
+    const hero = document.querySelector(".hero"), spin = ros.getAnimations()[0];
+    let letGo = 0;
+    const place = e => {
+      const b = ros.parentElement.getBoundingClientRect(), k = 1000 / b.width;
+      const x = (e.clientX - b.left - b.width / 2) * k, y = (e.clientY - b.top - b.height / 2) * k;
+      const turned = -((spin?.currentTime ?? 0) / 360000 % 1) * TAU, c = Math.cos(turned), s = Math.sin(turned);
+      return { x: x * c - y * s, y: x * s + y * c, inside: Math.hypot(x, y) < 500 };
+    };
+    hero.addEventListener("pointermove", e => {
+      if (e.pointerType === "touch") return;
+      const p = place(e), dx = p.x - mouse.tx, dy = p.y - mouse.ty;
+      if (p.inside && mouse.on < .02) { mouse.x = p.x; mouse.y = p.y; }
+      else if (p.inside) mouse.swirl = clamp(mouse.swirl + Math.hypot(dx, dy) * .006, -2.6, 2.6);
+      mouse.tx = p.x; mouse.ty = p.y; mouse.want = p.inside ? 1 : 0;
+      if (p.inside) wake();
+    });
+    hero.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") mouse.want = 0; });
+    hero.addEventListener("pointerdown", e => {
+      const p = place(e);
+      if (p.inside && e.pointerType === "touch") {
+        // A finger does not hover: twist for a moment, then let go.
+        if (mouse.on < .02) { mouse.x = p.x; mouse.y = p.y; }
+        mouse.tx = p.x; mouse.ty = p.y; mouse.want = 1;
+        clearTimeout(letGo); letGo = setTimeout(() => { mouse.want = 0; }, 900);
+      }
+      if (p.inside) { waves = [...waves.slice(-3), { x: p.x, y: p.y, t: performance.now() }]; wake(); }
     });
     document.querySelectorAll("h1 .line").forEach((l, i) => l.animate([{ opacity: 0, transform: "translateY(.35em)" }, { opacity: 1, transform: "none" }], { duration: 900, delay: 250 + i * 160, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" }));
   }
